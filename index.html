@@ -3,81 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Nifty 50 Heatmap</title>
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="assets/app.css?v=20261006b">
+<title>F&amp;O Sector Heatmap</title>
+<!-- The Nifty 50 board was retired on 2026-12-19: every Nifty 50 name is in the
+     F&O Sectors board, with NIFTY 50 and BANK NIFTY pinned at its top. This page
+     stays only so old bookmarks and the Android app's start URL
+     (/nifty-heatmap-web/index.html) land on F&O Sectors. location.replace keeps
+     it out of the back history, so Back never bounces into the redirect. -->
+<meta http-equiv="refresh" content="0; url=sectors.html">
+<link rel="canonical" href="sectors.html">
+<script>location.replace('sectors.html' + location.search + location.hash);</script>
+<style>
+  :root{--bg:#f4f3ef;--text:#1b1a17;--accent:#9a6b06}
+  @media (prefers-color-scheme: dark){:root{--bg:#0b0c0d;--text:#eceae4;--accent:#e8b84a;color-scheme:dark}}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,sans-serif;padding:40px 20px}
+  a{color:var(--accent)}
+</style>
 </head>
 <body>
-<div class="wrap">
-  <div class="topbar">
-    <div class="brand">
-      <h1>Nifty 50 · Heatmap</h1>
-      <span class="sub">NSE index constituents, ranked by session change</span>
-    </div>
-    <nav class="nav">
-      <a href="index.html" class="active">Nifty 50</a>
-      <a href="sectors.html">F&amp;O Sectors</a>
-      <a href="rrg.html">RRG<span class="beta">Beta</span></a>
-      <span class="nav-sep" aria-hidden="true"></span>
-      <a href="../fno-rollover/" class="away">Rollover</a>
-      <a href="../fno-rollover/channels.html" class="away">Channels</a>
-      <a href="../nifty-pcr-tracker/" class="away">PCR</a>
-      <a href="../nifty-ema-board/" class="away">44 EMA</a>
-      <a href="../us-market-boards/" class="away">US</a>
-    </nav>
-  </div>
-
-  <div class="indices-row" id="indicesRow"></div>
-
-  <div class="meta-row">
-    <div class="status" id="breadthTag" style="font-family:'IBM Plex Mono',monospace;"></div>
-    <div class="legend" id="legend"></div>
-    <div class="status" id="statusTag"><span class="live-dot"></span><span id="statusText">Loading…</span></div>
-  </div>
-
-  <div class="grid" id="grid"></div>
-
-  <div class="movers">
-    <div class="mover-panel gainers">
-      <h2>Top Gainers <span style="font-weight:500;text-transform:none;letter-spacing:0;color:var(--text-dim);">— off day&rsquo;s low</span></h2>
-      <div id="gainersList"></div>
-    </div>
-    <div class="mover-panel losers">
-      <h2>Top Losers <span style="font-weight:500;text-transform:none;letter-spacing:0;color:var(--text-dim);">— off day&rsquo;s high</span></h2>
-      <div id="losersList"></div>
-    </div>
-  </div>
-
-  <div class="footnote ca-note" id="caNote" hidden></div>
-  <div class="footnote">
-    Prices and % change for NSE stocks via Yahoo Finance, refreshed about once a minute during
-    market hours; the page updates itself every 30 seconds while open. Tap any tile for that stock on NSE.
-  </div>
-  <div class="disclaimer">Market data: Yahoo Finance (unofficial; may be delayed or inaccurate). For information only &mdash; not investment advice, and not a recommendation to buy, sell or hold any security. Verify on NSE before acting. <a href="privacy.html" style="color:inherit">Privacy policy</a></div>
-</div>
-
-<script src="assets/nse_holidays.js?v=2026a"></script>
-<script src="assets/app.js?v=20261107a"></script>
-<script>
-renderLegend('legend');
-initBackToTop();
-initBreadthFloat();
-
-function render(data){
-  setTenure(data.tenure);
-  const indices = data.indices || {};
-  document.getElementById('indicesRow').innerHTML =
-    indexCardHtml('NIFTY 50', indices.nifty) + indexCardHtml('BANK NIFTY', indices.banknifty);
-
-  document.getElementById('grid').innerHTML = data.rows.map(tileHtml).join('');
-  renderCaNote(data.rows);
-
-  document.getElementById('gainersList').innerHTML = moversList(data.gainers, 'offLow');
-  document.getElementById('losersList').innerHTML = moversList(data.losers, 'offHigh');
-}
-
-startPolling('data.json', render);
-</script>
+<p>The Nifty 50 board has moved into the <a href="sectors.html">F&amp;O Sector Heatmap</a>.</p>
 </body>
 </html>

@@ -7,8 +7,87 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="assets/app.css?v=20261006b">
+<style>
+/* ── floating commodity tickers (top right, always visible) ─────────
+   Same boxes and script as the Rollover sheet (fno-rollover c778f80),
+   restyled with this board's tokens so they follow light and dark.
+   Brent, spot gold, spot silver in USD, fetched in the browser every 30 s
+   while the tab is visible: TradingView's public scanner, gold-api.com as
+   the metals' fallback. "closed" = out of session; time = last tick. */
+.cmdty{position:fixed;top:10px;right:14px;z-index:55;display:flex;gap:6px;pointer-events:none}
+.cmdty .bx{pointer-events:auto;min-width:108px;padding:6px 10px;border-radius:8px;
+  background:var(--panel);border:1px solid var(--border);
+  box-shadow:0 2px 10px rgba(0,0,0,.18);font-variant-numeric:tabular-nums;line-height:1.2}
+.cmdty .lb{color:var(--text-dim);font-family:"IBM Plex Sans Condensed",sans-serif;font-size:10.5px;font-weight:700;
+  text-transform:uppercase;letter-spacing:.06em;display:flex;justify-content:space-between;gap:6px}
+.cmdty .lb i{font-style:normal;font-weight:500;text-transform:none;letter-spacing:0}
+.cmdty .px{font-family:"IBM Plex Mono",monospace;font-size:15px;font-weight:600;color:var(--text);margin-top:2px}
+.cmdty .ch{font-family:"IBM Plex Mono",monospace;font-size:11px;margin-top:1px}
+:root{--cm-up:#1f8a4c;--cm-dn:#b8362d}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){--cm-up:#3ec46f;--cm-dn:#ef5f6b} }
+:root[data-theme="dark"]{--cm-up:#3ec46f;--cm-dn:#ef5f6b}
+.cmdty .ch.pos{color:var(--cm-up)} .cmdty .ch.neg{color:var(--cm-dn)}
+.cmdty .tm{font-size:9.5px;color:var(--text-dim);margin-top:1px}
+/* Phone overflow fix (pre-existing): the movers grid's 1fr track took its
+   content's min width, so the page was 432px wide on a 375px phone and the
+   fixed boxes anchored off-screen. */
+.movers{grid-template-columns:minmax(0,1fr)} .mover-panel{min-width:0}
+@media (min-width:521px){ .movers{grid-template-columns:repeat(2,minmax(0,1fr))} }
+/* room for the boxes above the title, and the back-to-top pill moved below them */
+.wrap{padding-top:84px}
+.to-top{top:86px}
+@media (max-width:760px){
+  .cmdty{left:10px;right:10px;top:8px;justify-content:flex-end}
+  .cmdty .bx{flex:1;min-width:0;padding:5px 8px}
+  .cmdty .px{font-size:13px}
+  .cmdty .lb i,.cmdty .lb .long{display:none}
+  .cmdty .tm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .wrap{padding-top:80px}
+  .to-top{top:82px}
+}
+</style>
 </head>
 <body>
+<div class="cmdty" id="cmdty" aria-label="Commodity prices">
+  <div class="bx" data-k="brent"><div class="lb">Brent <i>$/bbl</i></div><div class="px">…</div><div class="ch">&nbsp;</div><div class="tm">&nbsp;</div></div>
+  <div class="bx" data-k="gold"><div class="lb">Gold<span class="long"> spot</span> <i>$/oz</i></div><div class="px">…</div><div class="ch">&nbsp;</div><div class="tm">&nbsp;</div></div>
+  <div class="bx" data-k="silver"><div class="lb">Silver<span class="long"> spot</span> <i>$/oz</i></div><div class="px">…</div><div class="ch">&nbsp;</div><div class="tm">&nbsp;</div></div>
+</div>
+<script>
+(function(){
+  const Q={brent:{tv:"TVC:UKOIL",dp:2},gold:{tv:"OANDA:XAUUSD",ga:"XAU",dp:2},silver:{tv:"OANDA:XAGUSD",ga:"XAG",dp:3}};
+  const fmt=(v,dp)=>v.toLocaleString("en-US",{minimumFractionDigits:dp,maximumFractionDigits:dp});
+  const istDay=t=>new Date(t).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"});
+  const ist=t=>new Date(t).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",hour12:false,
+      ...(istDay(t)===istDay(Date.now())?{}:{day:"2-digit",month:"short"})});
+  async function tv(sym){
+    const r=await fetch("https://scanner.tradingview.com/symbol?symbol="+encodeURIComponent(sym)+"&fields=close,change,update_time,current_session",{cache:"no-store"});
+    if(!r.ok) throw r.status; const d=await r.json(); if(typeof d.close!=="number") throw "no price";
+    return {px:d.close,ch:d.change,t:d.update_time?d.update_time*1000:null,open:d.current_session==="market"};
+  }
+  async function ga(sym){
+    const r=await fetch("https://api.gold-api.com/price/"+sym,{cache:"no-store"});
+    if(!r.ok) throw r.status; const d=await r.json();
+    return {px:d.price,ch:null,t:Date.parse(d.updatedAt)||null,open:null};
+  }
+  function paint(k,q,err){
+    const b=document.querySelector('.cmdty [data-k="'+k+'"]'); if(!b) return;
+    const px=b.querySelector(".px"),ch=b.querySelector(".ch"),tm=b.querySelector(".tm");
+    if(err){ if(px.textContent==="…"){px.textContent="—";tm.textContent="unavailable";} return; }
+    px.textContent=fmt(q.px,Q[k].dp);
+    if(typeof q.ch==="number"){ch.textContent=(q.ch>=0?"▲ +":"▼ ")+q.ch.toFixed(2)+"%";ch.className="ch "+(q.ch>=0?"pos":"neg");}
+    else {ch.textContent="\u00a0";ch.className="ch";}
+    tm.textContent=(q.open===false?"closed ":"")+(q.t?ist(q.t)+" IST":"");
+  }
+  async function one(k){
+    try{ paint(k,await tv(Q[k].tv)); }
+    catch(e){ if(Q[k].ga){ try{ paint(k,await ga(Q[k].ga)); return; }catch(_){} } paint(k,null,true); }
+  }
+  function tick(){ if(document.visibilityState==="hidden") return; Object.keys(Q).forEach(one); }
+  tick(); setInterval(tick,30000);
+  document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") tick(); });
+})();
+</script>
 <div class="wrap">
   <div class="topbar">
     <div class="brand">
@@ -16,7 +95,6 @@
       <span class="sub">NSE F&amp;O names plus selected additions, grouped by sector</span>
     </div>
     <nav class="nav">
-      <a href="index.html">Nifty 50</a>
       <a href="sectors.html" class="active">F&amp;O Sectors</a>
       <a href="rrg.html">RRG<span class="beta">Beta</span></a>
       <span class="nav-sep" aria-hidden="true"></span>
@@ -28,12 +106,9 @@
     </nav>
   </div>
 
-  <!-- No indices-row here, unlike index.html. NIFTY 50 and BANK NIFTY are
-       already the two pinned rows at the top of the sector strip below, with
-       the same price, change and day range, so the cards were the same numbers
-       twice. The Nifty 50 board keeps them: there they are the headline and
-       nothing repeats them. -->
-
+  <!-- No indices-row here: NIFTY 50 and BANK NIFTY are the two pinned rows
+       at the top of the sector strip below. (The separate Nifty 50 board was
+       retired 2026-12-19; index.html now redirects here.) -->
   <div class="meta-row">
     <div class="legend" id="legend"></div>
     <div class="status" id="statusTag"><span class="live-dot"></span><span id="statusText">Loading…</span></div>
