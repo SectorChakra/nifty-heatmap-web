@@ -51,6 +51,19 @@ jobs:
             git push
           fi
 
+      # ── daily closes for the price boxes' 15-day lines (sectors.html) ──
+      # cmdty_hist.json only changes when a bar completes (~3 times a day), so
+      # this commits rarely. Separate from the data commit above so its
+      # "only the timestamp moved" reset can never drop a new close.
+      - name: Record the price boxes' daily closes
+        continue-on-error: true
+        run: |
+          python scripts/cmdty_hist.py
+          git add cmdty_hist.json
+          if git diff --staged --quiet; then echo "no new daily close"; exit 0; fi
+          git commit -m "Update cmdty_hist.json"
+          git push || { git pull -q --rebase && git push; }
+
       # ── the RRG rebuild rides on THIS job's cadence, not on `schedule` ──
       # rrg.yml's own cron has fired once in its life and was 7h30m late; the
       # weekday before that it did not fire at all. This job, by contrast, is
