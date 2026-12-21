@@ -11,9 +11,12 @@
 /* ── floating commodity tickers (top right, always visible) ─────────
    Same boxes and script as the Rollover sheet (fno-rollover c778f80),
    restyled with this board's tokens so they follow light and dark.
-   Brent, spot gold, spot silver in USD, fetched in the browser every 30 s
-   while the tab is visible: TradingView's public scanner, gold-api.com as
-   the metals' fallback. "closed" = out of session; time = last tick. */
+   Brent, spot gold, spot silver in USD, plus USD/JPY and USD/INR (added
+   2026-12-21), fetched in the browser every 30 s while the tab is visible:
+   TradingView's public scanner; gold-api.com is the metals' fallback and the
+   ECB daily reference rate (frankfurter) the currencies'. USD/INR uses the
+   onshore FX_IDC feed, which tracks NSE's USDINR future; TradingView's FX:USDINR
+   ran about 1% away from it. "closed" = out of session; time = last tick. */
 .cmdty{position:fixed;top:10px;right:14px;z-index:55;display:flex;gap:6px;pointer-events:none}
 .cmdty .bx{pointer-events:auto;min-width:108px;padding:6px 10px;border-radius:8px;
   background:var(--panel);border:1px solid var(--border);
@@ -45,17 +48,28 @@
   .wrap{padding-top:80px}
   .to-top{top:82px}
 }
+/* phones: commodities on one row, the two currencies on a second */
+@media (max-width:520px){
+  .cmdty{flex-wrap:wrap}
+  .cmdty .bx{flex:1 1 calc(33.33% - 6px)}
+  .cmdty .bx.fx{flex-basis:calc(50% - 6px)}
+  .wrap{padding-top:164px}
+  .to-top{top:166px}
+}
 </style>
 </head>
 <body>
-<div class="cmdty" id="cmdty" aria-label="Commodity prices">
+<div class="cmdty" id="cmdty" aria-label="Commodity and currency prices">
   <div class="bx" data-k="brent"><div class="lb">Brent <i>$/bbl</i></div><div class="px">…</div><div class="ch">&nbsp;</div><div class="tm">&nbsp;</div></div>
   <div class="bx" data-k="gold"><div class="lb">Gold<span class="long"> spot</span> <i>$/oz</i></div><div class="px">…</div><div class="ch">&nbsp;</div><div class="tm">&nbsp;</div></div>
   <div class="bx" data-k="silver"><div class="lb">Silver<span class="long"> spot</span> <i>$/oz</i></div><div class="px">…</div><div class="ch">&nbsp;</div><div class="tm">&nbsp;</div></div>
+  <div class="bx fx" data-k="jpy" title="Japanese yen per US dollar"><div class="lb">USD/JPY <i>¥ per $</i></div><div class="px">…</div><div class="ch">&nbsp;</div><div class="tm">&nbsp;</div></div>
+  <div class="bx fx" data-k="inr" title="Indian rupees per US dollar"><div class="lb">USD/INR <i>₹ per $</i></div><div class="px">…</div><div class="ch">&nbsp;</div><div class="tm">&nbsp;</div></div>
 </div>
 <script>
 (function(){
-  const Q={brent:{tv:"TVC:UKOIL",dp:2},gold:{tv:"OANDA:XAUUSD",ga:"XAU",dp:2},silver:{tv:"OANDA:XAGUSD",ga:"XAG",dp:3}};
+  const Q={brent:{tv:"TVC:UKOIL",dp:2},gold:{tv:"OANDA:XAUUSD",ga:"XAU",dp:2},silver:{tv:"OANDA:XAGUSD",ga:"XAG",dp:3},
+           jpy:{tv:"FX:USDJPY",fx:"JPY",dp:2},inr:{tv:"FX_IDC:USDINR",fx:"INR",dp:2}};
   const fmt=(v,dp)=>v.toLocaleString("en-US",{minimumFractionDigits:dp,maximumFractionDigits:dp});
   const istDay=t=>new Date(t).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"});
   const ist=t=>new Date(t).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",hour12:false,
@@ -70,6 +84,12 @@
     if(!r.ok) throw r.status; const d=await r.json();
     return {px:d.price,ch:null,t:Date.parse(d.updatedAt)||null,open:null};
   }
+  async function fx(cur){
+    const r=await fetch("https://api.frankfurter.dev/v1/latest?from=USD&to="+cur,{cache:"no-store"});
+    if(!r.ok) throw r.status; const d=await r.json(); const v=d.rates&&d.rates[cur];
+    if(typeof v!=="number") throw "no rate";
+    return {px:v,ch:null,t:null,open:null,note:"ECB ref "+d.date};
+  }
   function paint(k,q,err){
     const b=document.querySelector('.cmdty [data-k="'+k+'"]'); if(!b) return;
     const px=b.querySelector(".px"),ch=b.querySelector(".ch"),tm=b.querySelector(".tm");
@@ -77,11 +97,15 @@
     px.textContent=fmt(q.px,Q[k].dp);
     if(typeof q.ch==="number"){ch.textContent=(q.ch>=0?"▲ +":"▼ ")+q.ch.toFixed(2)+"%";ch.className="ch "+(q.ch>=0?"pos":"neg");}
     else {ch.textContent="\u00a0";ch.className="ch";}
-    tm.textContent=(q.open===false?"closed ":"")+(q.t?ist(q.t)+" IST":"");
+    tm.textContent=q.note||((q.open===false?"closed ":"")+(q.t?ist(q.t)+" IST":""));
   }
   async function one(k){
     try{ paint(k,await tv(Q[k].tv)); }
-    catch(e){ if(Q[k].ga){ try{ paint(k,await ga(Q[k].ga)); return; }catch(_){} } paint(k,null,true); }
+    catch(e){
+      const fb=Q[k].ga?()=>ga(Q[k].ga):Q[k].fx?()=>fx(Q[k].fx):null;
+      if(fb){ try{ paint(k,await fb()); return; }catch(_){} }
+      paint(k,null,true);
+    }
   }
   function tick(){ if(document.visibilityState==="hidden") return; Object.keys(Q).forEach(one); }
   tick(); setInterval(tick,30000);
