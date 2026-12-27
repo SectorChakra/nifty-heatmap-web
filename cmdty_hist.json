@@ -1,6 +1,6 @@
 {
  "note": "Completed daily closes behind the 15-day lines in sectors.html's price boxes. Same TradingView feed as the live boxes; scripts/cmdty_hist.py appends one point per completed daily bar. Points listed under 'seed' were filled once on 2026-12-21 from other sources and roll off by mid-January.",
- "updated": "2026-12-27T23:00:40Z",
+ "updated": "2026-12-27T23:05:26Z",
  "current": {
   "brent": "2026-12-24",
   "gold": "2026-12-24",
@@ -170,6 +170,10 @@
    [
     "2026-12-24",
     3625.635
+   ],
+   [
+    "2026-12-24",
+    3637.035
    ]
   ],
   "silver": [
@@ -244,6 +248,10 @@
    [
     "2026-12-23",
     42.1017
+   ],
+   [
+    "2026-12-24",
+    42.6195
    ]
   ],
   "jpy": [
